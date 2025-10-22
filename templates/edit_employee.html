@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Editar empleado{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">Editar empleado</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+      <label class="form-label">{{ form.name.label }}</label>
+      {{ form.name(class_='form-control', placeholder='Nombre completo') }}
+      {% for e in form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">{{ form.email.label }}</label>
+      {{ form.email(class_='form-control', placeholder='correo@empresa.com') }}
+      {% for e in form.email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">{{ form.position.label }}</label>
+      {{ form.position(class_='form-control', placeholder='Cargo o puesto') }}
+      {% for e in form.position.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Funciones</label>
+      <div id="functions-list">
+        {% for subform in form.functions %}
+          <div class="input-group mb-2 function-item">
+            {{ subform.form.name(class_='form-control', placeholder='Descripción de la función') }}
+            <button type="button" class="btn btn-outline-danger remove-fn">Quitar</button>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" id="add-fn" class="btn btn-outline-primary btn-sm">+ Agregar función</button>
+    </div>
+
+    <div class="d-flex gap-2">
+      {{ form.submit(class_='btn btn-primary', value='Guardar cambios') }}
+      <a href="{{ url_for('view_employee', employee_id=employee.id) }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const addBtn = document.getElementById('add-fn');
+  const list = document.getElementById('functions-list');
+
+  function reindex() {
+    const items = list.querySelectorAll('.function-item');
+    items.forEach((el, idx) => {
+      const input = el.querySelector('input');
+      input.name = `functions-${idx}-name`;
+      input.id = `functions-${idx}-name`;
+    });
+    let hidden = document.querySelector('input[name="functions-min_entries"]');
+    if (!hidden) {
+      hidden = document.createElement('input');
+      hidden.type = 'hidden';
+      hidden.name = 'functions-min_entries';
+      hidden.value = items.length;
+      document.forms[0].appendChild(hidden);
+    } else {
+      hidden.value = items.length;
+    }
+  }
+
+  function addFunction(value = '') {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'input-group mb-2 function-item';
+    wrapper.innerHTML = `
+      <input class="form-control" placeholder="Descripción de la función" value="${value.replace(/\"/g, '&quot;')}">
+      <button type="button" class="btn btn-outline-danger remove-fn">Quitar</button>
+    `;
+    list.appendChild(wrapper);
+    reindex();
+  }
+
+  list.addEventListener('click', (e) => {
+    if (e.target && e.target.classList.contains('remove-fn')) {
+      e.target.closest('.function-item').remove();
+      reindex();
+    }
+  });
+
+  addBtn.addEventListener('click', () => addFunction(''));
+  reindex();
+})();
+</script>
+{% endblock %}
