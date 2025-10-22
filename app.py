@@ -1,0 +1,96 @@
+from flask import Flask, render_template, request, redirect, url_for, flash
+from flask_sqlalchemy import SQLAlchemy
+from flask_wtf import FlaskForm
+from wtforms import StringField, FieldList, FormField, SubmitField, Form
+from wtforms.validators import DataRequired, Length
+import os
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///employees.db')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db = SQLAlchemy(app)
+
+
+# Models
+class Employee(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(120), nullable=False, unique=True)
+    position = db.Column(db.String(120), nullable=False)
+    functions = db.relationship('Function', backref='employee', cascade='all, delete-orphan', lazy=True)
+
+
+class Function(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    employee_id = db.Column(db.Integer, db.ForeignKey('employee.id'), nullable=False)
+
+
+# Forms
+class FunctionForm(Form):
+    # Nested forms inside FormField should not have CSRF
+    name = StringField('Función', validators=[DataRequired(), Length(max=120)])
+
+
+class EmployeeForm(FlaskForm):
+    name = StringField('Nombre', validators=[DataRequired(), Length(max=120)])
+    email = StringField('Email', validators=[DataRequired(), Length(max=120)])
+    position = StringField('Cargo', validators=[DataRequired(), Length(max=120)])
+    functions = FieldList(FormField(FunctionForm), min_entries=1)
+    submit = SubmitField('Guardar')
+
+
+# Routes
+@app.route('/')
+def index():
+    employees = Employee.query.order_by(Employee.id.desc()).all()
+    return render_template('index.html', employees=employees)
+
+
+@app.route('/empleados/nuevo', methods=['GET', 'POST'])
+def create_employee():
+    form = EmployeeForm()
+
+    if request.method == 'POST' and form.validate_on_submit():
+        employee = Employee(name=form.name.data, email=form.email.data, position=form.position.data)
+        for func_form in form.functions.entries:
+            if func_form.form.name.data.strip():
+                employee.functions.append(Function(name=func_form.form.name.data.strip()))
+
+        db.session.add(employee)
+        try:
+            db.session.commit()
+            flash('Empleado creado correctamente', 'success')
+            return redirect(url_for('index'))
+        except Exception as exc:
+            db.session.rollback()
+            flash('Error al guardar: ' + str(exc), 'danger')
+
+    # En GET o en caso de validación fallida, aseguramos al menos una fila
+    if not form.functions.entries:
+        form.functions.append_entry()
+
+    return render_template('create_employee.html', form=form)
+
+
+@app.route('/empleados/<int:employee_id>')
+def view_employee(employee_id: int):
+    employee = Employee.query.get_or_404(employee_id)
+    return render_template('view_employee.html', employee=employee)
+
+
+@app.route('/init-db')
+def init_db():
+    db.create_all()
+    return 'DB inicializada'
+
+
+# Removed deprecated before_first_request hook; DB is created in __main__ and /init-db
+
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)), debug=True)

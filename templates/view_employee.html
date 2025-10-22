@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Empleado {{ employee.name }}{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">{{ employee.name }}</h1>
+  <dl class="row">
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">{{ employee.email }}</dd>
+    <dt class="col-sm-3">Cargo</dt>
+    <dd class="col-sm-9">{{ employee.position }}</dd>
+    <dt class="col-sm-3">Funciones</dt>
+    <dd class="col-sm-9">
+      {% if employee.functions %}
+        <ul>
+          {% for f in employee.functions %}
+            <li>{{ f.name }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <span class="text-muted">—</span>
+      {% endif %}
+    </dd>
+  </dl>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary">Volver</a>
+{% endblock %}
